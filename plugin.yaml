@@ -1,7 +1,7 @@
 api_version: hub-plugin/v1
 id: task-board
 name: 任务看板
-version: 0.12.3
+version: 0.13.0
 description: 在同一个看板管理任务与运行记录，支持本机 Codex 和 DSH 执行器。
 tags: [ai, collaboration]
 host:
@@ -11,6 +11,7 @@ config_schema:
   additionalProperties: false
   properties:
     workspace: { type: string }
+    injectMemoryContext: { type: boolean, default: true }
     codexSandbox: { enum: [read-only, workspace-write, danger-full-access] }
     parallelism: { type: integer, minimum: 1, maximum: 16 }
     timeoutMs: { type: integer, minimum: 1000, maximum: 86400000 }
