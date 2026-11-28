@@ -29,3 +29,46 @@
   --dsw-static-deepseek-500: var(--status-info-fg);
   --dsw-static-violet-600: var(--status-info-fg);
 }
+
+.loom-task-board,
+.loom-task-board-app {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.loom-task-board {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: var(--text-body)/1.45 var(--font-sans);
+}
+
+.loom-task-board[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+.loom-task-board[data-theme="light"] {
+  color-scheme: light;
+}
+
+.loom-task-board-app > [data-task-board] {
+  flex: 1;
+}
+
+.loom-task-board-portals {
+  flex: none;
+}
+
+.loom-task-board [data-task-board] .board-header h1 {
+  font-size: var(--text-page-title);
+}
+
+.loom-task-board .conversation-input {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
