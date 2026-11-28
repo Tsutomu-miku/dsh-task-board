@@ -53,7 +53,7 @@ export function registerRoutes(ctx, services) {
   })
 }
 
-export function defineRoutes({ board, css, environment }, register) {
+export function defineRoutes({ board, css, environment, getBoard = () => board }, register) {
   function registerJson(path, method, handler) {
     register(path, [method], async request => {
       try {
@@ -82,20 +82,20 @@ export function defineRoutes({ board, css, environment }, register) {
   )
 
   registerJson("state", "GET", request =>
-    board.read(queryInteger(new URL(request.url).searchParams, "after", 1)))
+    getBoard().read(queryInteger(new URL(request.url).searchParams, "after", 1)))
   registerJson("delivery", "GET", request => {
     const query = new URL(request.url).searchParams
     const run = query.get("run")
-    return board.delivery(assertUuid(query.get("card"), "任务编号"), run ? assertUuid(run, "运行编号") : null, query.get("summary") === "1")
+    return getBoard().delivery(assertUuid(query.get("card"), "任务编号"), run ? assertUuid(run, "运行编号") : null, query.get("summary") === "1")
   })
   registerJson("worktrees", "GET", request => {
     const id = new URL(request.url).searchParams.get("card")
-    return board.worktrees(assertUuid(id, "任务编号"))
+    return getBoard().worktrees(assertUuid(id, "任务编号"))
   })
   register("attachment", ["GET"], request => {
     try {
       const query = new URL(request.url).searchParams
-      const file = board.file(assertUuid(query.get("id"), "附件编号"))
+      const file = getBoard().file(assertUuid(query.get("id"), "附件编号"))
       const inline = query.get("preview") === "1" && file.inline
       const filename = encodeURIComponent(file.name.toWellFormed()).replace(/['()*]/g, value => `%${value.charCodeAt(0).toString(16).toUpperCase()}`)
       return new Response(file.bytes, { headers: {
@@ -117,7 +117,7 @@ export function defineRoutes({ board, css, environment }, register) {
   registerJson("conversation", "GET", request => {
     const query = new URL(request.url).searchParams
     const cardId = assertUuid(query.get("card"), "任务编号")
-    return board.conversation(cardId, queryInteger(query, "after", 0))
+    return getBoard().conversation(cardId, queryInteger(query, "after", 0))
   })
 
   registerJson("events", "GET", request => {
@@ -125,7 +125,7 @@ export function defineRoutes({ board, css, environment }, register) {
     const runId = assertUuid(query.get("run"), "运行编号")
     const after = Number(query.get("after") ?? "0")
     if (!Number.isSafeInteger(after) || after < 0) throw new BoardError(400, "无效的事件游标。")
-    return board.events(runId, after)
+    return getBoard().events(runId, after)
   })
 
   registerJson("activity", "GET", request => {
@@ -135,8 +135,8 @@ export function defineRoutes({ board, css, environment }, register) {
     const after = queryInteger(query, "after", 0)
     const limit = queryInteger(query, "limit", 0, 100) ?? 50
     if (before !== undefined && after !== undefined) throw new BoardError(400, "Use only one activity cursor.")
-    return board.activity(runId, { before, after, limit })
+    return getBoard().activity(runId, { before, after, limit })
   })
 
-  registerJson("action", "POST", async request => board.act(await parseJsonBody(request)))
+  registerJson("action", "POST", async request => getBoard().act(await parseJsonBody(request)))
 }

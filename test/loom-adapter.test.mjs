@@ -12,11 +12,12 @@ test("the Loom host opens its own board, reuses the route handlers and serves CS
   const routes = new Map()
   let dispose
   t.after(async () => { await dispose?.(); await rm(dataDir, { recursive: true, force: true }) })
-  apply({
+  const options = {
     config: {}, dataDir, pluginDir: new URL("../", import.meta.url).pathname,
     onDispose(fn) { dispose = fn }, getService() {},
     registerRoute(route) { routes.set(route.method + route.path, route) },
-  })
+  }
+  apply(options)
   const request = { query: {}, headers: {}, signal: new AbortController().signal }
   const state = await routes.get("GET/state").handler(request)
   assert.equal(state.status, 200)
@@ -26,6 +27,16 @@ test("the Loom host opens its own board, reuses the route handlers and serves CS
   assert.match(css.raw.headers.get("content-type"), /text\/css/)
   assert.ok((await css.raw.text()).includes(".dsh-task-board"))
   assert.ok(routes.get("POST/action").maxBodyBytes > 10 * 1024 * 1024)
+  const original = dispose
+  const card = await routes.get("POST/action").handler({
+    ...request, headers: { "content-type": "application/json" },
+    body: { action: "create", title: "Persisted", prompt: "Run after reload" },
+  })
+  assert.equal(card.status, 200)
+  apply(options)
+  await original()
+  const reloaded = await routes.get("GET/state").handler(request)
+  assert.equal(reloaded.body.cards[0].title, "Persisted")
 })
 
 test("DSH CLI uses stdin, emits progress, and stores the final assistant reply", async () => {

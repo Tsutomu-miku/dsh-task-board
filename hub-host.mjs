@@ -40,7 +40,10 @@ export function apply(ctx) {
     baseEnv: cliEnv,
     dshRunner: options => runDshCli(options, { baseEnv: cliEnv, dataDir: ctx.dataDir }),
   })
-  const board = openBoard({
+  // Loom validates the next plugin graph before disposing the current instance.
+  // Open the fenced database on the first request after the graph is active.
+  let board
+  const getBoard = () => board ??= openBoard({
     ...options, database: join(ctx.dataDir, "task-board.sqlite"), models: environment.models, run,
     onRunFinished({ runId, status }) {
       if (!["succeeded", "failed"].includes(status)) return
@@ -51,9 +54,9 @@ export function apply(ctx) {
       })
     },
   })
-  ctx.onDispose(() => board.close())
+  ctx.onDispose(() => board?.close())
   defineRoutes({
-    board, css,
+    getBoard, css,
     environment: (dir, refresh) => environment.read(dir ? resolveWorkspace(dir) : options.workdir, refresh),
   }, (path, methods, handle) => {
     for (const method of methods) {
