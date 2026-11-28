@@ -17,10 +17,12 @@ export function mount(container: HTMLElement, sdk: LoomSdk) {
   style.href = new URL("./styles.css", import.meta.url).href
   document.head.append(style)
 
+  container.classList.add("loom-task-board")
   const root = createRoot(container)
-  root.render(<AppShell />)
+  root.render(<AppShell portalClass="loom-task-board" />)
   return () => {
     root.unmount()
+    container.classList.remove("loom-task-board")
     style.remove()
     setHostTransport()
   }

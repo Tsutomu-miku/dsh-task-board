@@ -16,7 +16,8 @@ export function RunMetrics({ run }: { run: RunRecord }) {
 
   const end = run.finished ?? (active ? now : null)
   const elapsed = end === null ? null : Math.max(0, end - run.started)
-  const usage = run.usage
+  const value = run.usage?.tokenCount ?? run.usage?.tokens
+  const usage = run.usage && typeof value === "number" && Number.isFinite(value) ? { ...run.usage, tokens: value } : null
   const tpm = usage?.scope === "run" && elapsed ? Math.round(usage.tokens * 60_000 / elapsed) : null
 
   return (

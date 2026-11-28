@@ -1,0 +1,31 @@
+.loom-task-board {
+  --dsw-alias-bg-base: var(--bg-surface);
+  --dsw-alias-bg-layer-1: var(--bg-elevated);
+  --dsw-alias-bg-layer-2: var(--bg-elevated);
+  --dsw-alias-bg-module-platform: var(--bg-selected);
+  --dsw-specific-sidebar-fill: var(--bg-canvas);
+  --dsw-specific-input-major: var(--bg-elevated);
+  --dsw-specific-bubble: var(--bg-selected);
+  --dsw-static-neutral-00: var(--bg-elevated);
+  --dsw-static-neutral-bluish-100: var(--bg-selected);
+  --dsw-alias-border-l1: var(--border-subtle);
+  --dsw-alias-border-l2: var(--border-subtle);
+  --dsw-alias-border-l3: var(--border-strong);
+  --dsw-alias-label-primary: var(--text-primary);
+  --dsw-alias-label-secondary: var(--text-secondary);
+  --dsw-alias-label-tertiary: var(--text-secondary);
+  --dsw-alias-label-primary-inverted: var(--btn-primary-fg);
+  --dsw-alias-button-primary-fill: var(--btn-primary-bg);
+  --dsw-alias-button-primary-hover: var(--btn-primary-hover);
+  --dsw-alias-button-info-fill: var(--btn-primary-bg);
+  --dsw-alias-button-info-hover: var(--btn-primary-hover);
+  --dsw-alias-interactive-bg-hover: var(--bg-hover);
+  --dsw-alias-link: var(--status-info-fg);
+  --dsw-alias-state-business-primary: var(--status-info-fg);
+  --dsw-alias-state-error-primary: var(--status-danger-fg);
+  --dsw-alias-state-warn-primary: var(--status-warn);
+  --dsw-alias-state-warn-label: var(--status-warn-fg);
+  --dsw-alias-state-success-primary: var(--status-ok-fg);
+  --dsw-static-deepseek-500: var(--status-info-fg);
+  --dsw-static-violet-600: var(--status-info-fg);
+}

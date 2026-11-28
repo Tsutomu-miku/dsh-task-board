@@ -12,7 +12,7 @@ import { ExecutorsPage } from "../executors/ExecutorsPage"
 
 type ActiveSection = "board" | "executors"
 
-export function AppShell({ openSession }: { openSession?: (id: string) => void }) {
+export function AppShell({ openSession, portalClass = "" }: { openSession?: (id: string) => void; portalClass?: string }) {
   const { board, loading, error, save } = useBoard()
   const [section, setSection] = useState<ActiveSection>("board")
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
@@ -21,11 +21,11 @@ export function AppShell({ openSession }: { openSession?: (id: string) => void }
 
   useEffect(() => {
     const element = document.createElement("div")
-    element.className = "dsh-task-board"
+    element.className = ["dsh-task-board", portalClass].filter(Boolean).join(" ")
     document.body.append(element)
     setPortalRoot(element)
     return () => element.remove()
-  }, [])
+  }, [portalClass])
 
   const selectedTask = board?.cards.find(card => card.id === selectedTaskId) ?? null
   const runningTasks = board?.cards.filter(card => card.status === "running") ?? []

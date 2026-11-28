@@ -91,7 +91,7 @@ export interface RunRecord {
   prompt: string
   started: number
   finished?: number
-  usage?: { tokens: number; scope: "run" | "session" }
+  usage?: { tokens?: number; tokenCount?: number; scope: "run" | "session" }
   status: RunStatus
   output: string
   error: string | null

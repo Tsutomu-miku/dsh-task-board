@@ -1,7 +1,7 @@
 api_version: hub-plugin/v1
 id: task-board
 name: 任务看板
-version: 0.12.0
+version: 0.12.1
 description: 在同一个看板管理任务与运行记录，支持本机 Codex 和 DSH 执行器。
 tags: [ai, collaboration]
 host:

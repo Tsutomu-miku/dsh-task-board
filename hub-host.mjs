@@ -7,6 +7,17 @@ import { createEnvironment } from "./server/runners/environment.mjs"
 import { createRunnerDispatcher } from "./server/runners/index.mjs"
 import { runDshCli } from "./server/runners/dsh-cli/runner.mjs"
 
+function publicState(state) {
+  if (!Array.isArray(state.cards)) return state
+  return { ...state, cards: state.cards.map(card => ({
+    ...card, runs: card.runs.map(run => {
+      if (!run.usage) return run
+      const { tokens, ...usage } = run.usage
+      return { ...run, usage: { ...usage, tokenCount: tokens } }
+    }),
+  })) }
+}
+
 export function apply(ctx) {
   const css = readFileSync(join(ctx.pluginDir, "dist", "styles.css"))
   const options = parsePluginConfig(ctx.config, ctx.dataDir)
@@ -58,7 +69,8 @@ export function apply(ctx) {
             body: body === undefined ? undefined : JSON.stringify(body),
           }))
           if (raw.headers.get("content-type")?.startsWith("application/json")) {
-            return { status: raw.status, body: await raw.json() }
+            const json = await raw.json()
+            return { status: raw.status, body: path === "state" && raw.ok ? publicState(json) : json }
           }
           return { raw }
         },
