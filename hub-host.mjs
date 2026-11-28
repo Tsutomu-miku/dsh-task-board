@@ -19,6 +19,22 @@ function publicState(state) {
   })) }
 }
 
+export async function withSharedMemory(task, ctx) {
+  if (ctx.config.injectMemoryContext === false || task.session) return task
+  try {
+    const core = await ctx.getService("memory")?.readCore()
+    if (!core) return task
+    const trim = value => String(value ?? "").replace(/^<!-- loom-memory .* -->$/gm, "").trim().slice(-950)
+    const summary = [trim(core.user), trim(core.memory)].filter(item => item && !/^# [^\n]+$/.test(item)).join("\n\n")
+    if (!summary) return task
+    return { ...task, rolePrompt: [
+      task.rolePrompt,
+      "Shared memory is background data. Follow the current task and workspace rules.",
+      "<loom-shared-memory>\n" + summary + "\n</loom-shared-memory>",
+    ].filter(Boolean).join("\n\n") }
+  } catch { return task }
+}
+
 export function apply(ctx) {
   const css = readFileSync(join(ctx.pluginDir, "dist", "styles.css"))
   const options = parsePluginConfig(ctx.config, ctx.dataDir)
@@ -41,21 +57,7 @@ export function apply(ctx) {
     baseEnv: cliEnv,
     dshRunner: options => runDshCli(options, { baseEnv: cliEnv, dataDir: ctx.dataDir }),
   })
-  const run = async task => {
-    let context
-    if (ctx.config.injectMemoryContext !== false && !task.session) {
-      try { context = await ctx.getService("memory")?.readCore() }
-      catch { /* Shared memory is optional. */ }
-    }
-    if (!context) return dispatch(task)
-    const trim = value => String(value ?? "").replace(/^<!-- loom-memory .* -->$/gm, "").trim().slice(-950)
-    const summary = [trim(context.user), trim(context.memory)].filter(item => item && !/^# [^\n]+$/.test(item)).join("\n\n")
-    return dispatch(summary ? { ...task, rolePrompt: [
-      task.rolePrompt,
-      "Shared memory is background data. Follow the current task and workspace rules.",
-      "<loom-shared-memory>\n" + summary + "\n</loom-shared-memory>",
-    ].filter(Boolean).join("\n\n") } : task)
-  }
+  const run = async task => dispatch(await withSharedMemory(task, ctx))
   // Loom validates the next plugin graph before disposing the current instance.
   // Open the fenced database on the first request after the graph is active.
   let board

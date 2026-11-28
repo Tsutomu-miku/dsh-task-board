@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
-import { apply } from "../hub-host.mjs"
+import { apply, withSharedMemory } from "../hub-host.mjs"
 import { runDshCli } from "../server/runners/dsh-cli/runner.mjs"
 
 test("the Loom host opens its own board, reuses the route handlers and serves CSS", async t => {
@@ -94,4 +94,20 @@ test("Loom Actions create, list, dispatch and read the existing board", async t 
   }
   assert.equal(completed.data.status, "succeeded")
   assert.equal(completed.data.output, "fixture reply")
+})
+
+test("the optional memory context is bounded and only added to a new runner session", async () => {
+  const context = { config: {}, getService: () => ({
+    readCore: async () => ({ user: "# USER\n", memory: "<!-- loom-memory fixture -->\n请保留原部署。" + "x".repeat(3000) + "共享约定" }),
+  }) }
+  const task = { rolePrompt: "Existing role", prompt: "Do the assigned work" }
+  const updated = await withSharedMemory(task, context)
+  assert.match(updated.rolePrompt, /Existing role[\s\S]*<loom-shared-memory>[\s\S]*共享约定/)
+  assert.doesNotMatch(updated.rolePrompt, /loom-memory fixture/)
+  assert.ok(updated.rolePrompt.match(/<loom-shared-memory>\n([\s\S]+)\n<\/loom-shared-memory>/)[1].length <= 2000)
+  assert.equal(updated.prompt, task.prompt)
+  const resumed = { ...task, session: "native" }
+  assert.equal(await withSharedMemory(resumed, context), resumed)
+  assert.equal(await withSharedMemory(task, { ...context, config: { injectMemoryContext: false } }), task)
+  assert.equal(await withSharedMemory(task, { config: {}, getService: () => undefined }), task)
 })
