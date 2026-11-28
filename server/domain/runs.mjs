@@ -12,7 +12,7 @@ const RESULT_LABELS = {
 
 export function createRunManager({
   cards, executors, events, replies, queue, storage, run, workspaces, collaboration,
-  parallelism = 4, timeoutMs = 60 * 60_000, maxTokens = 0,
+  parallelism = 4, timeoutMs = 60 * 60_000, maxTokens = 0, onRunFinished,
 }) {
   const jobs = new Map()
   let closing = false
@@ -292,6 +292,10 @@ export function createRunManager({
       jobs.delete(card.id)
     }
     if (settled) {
+      if (onRunFinished) {
+        void Promise.resolve().then(() => onRunFinished({ runId: attempt.id, status: attempt.status }))
+          .catch(() => console.warn("dsh-task-board: run notification failed"))
+      }
       try { drain() } catch (error) {
         console.error("dsh-task-board: unable to dispatch queued messages", error.code ?? error.name)
       }

@@ -4,9 +4,9 @@ import { readCodexModels } from "./codex/models.mjs"
 const CACHE_TTL_MS = 15000
 const MAX_CACHE_ENTRIES = 20
 
-function readCodexVersion(workdir) {
+function readCodexVersion(workdir, env) {
   return new Promise(resolve => {
-    execFile("codex", ["--version"], { cwd: workdir, timeout: 3000, maxBuffer: 4096 }, (error, stdout) => {
+    execFile("codex", ["--version"], { cwd: workdir, env, timeout: 3000, maxBuffer: 4096 }, (error, stdout) => {
       resolve(error ? null : stdout.trim().slice(0, 80))
     })
   })
@@ -24,7 +24,7 @@ function flattenDshCatalog(catalog) {
   )
 }
 
-export function createEnvironment(ctx) {
+export function createEnvironment(ctx, env) {
   const cache = new Map()
 
   function cached(key, loader, refresh) {
@@ -55,7 +55,7 @@ export function createEnvironment(ctx) {
   }
 
   const readDshCatalog = refresh => cached("dsh", () => ctx.sessionController.modelCatalog(), refresh)
-  const readCodexCatalog = (workdir, refresh) => cached(`codex:${workdir}`, () => readCodexModels(workdir), refresh)
+  const readCodexCatalog = (workdir, refresh) => cached(`codex:${workdir}`, () => readCodexModels(workdir, undefined, env), refresh)
 
   return {
     async models(engine, workdir) {
@@ -69,7 +69,7 @@ export function createEnvironment(ctx) {
         ctx.agentPresets.list(),
         readDshCatalog(refresh),
         readCodexCatalog(workdir, refresh),
-        readCodexVersion(workdir),
+        readCodexVersion(workdir, env),
       ])
       const catalog = dsh.status === "fulfilled" ? dsh.value : null
       return {

@@ -46,6 +46,7 @@ export function runCodex({
   model,
   tempDir,
   contextServer,
+  baseEnv = process.env,
   attachments = [],
   signal,
   onSession,
@@ -63,7 +64,7 @@ export function runCodex({
   // Keep TMPDIR pinned inside the persistent profile directory so detached DSH Web
   // hosts can create Codex sandbox mounts even after a launcher's temp dir expires.
   mkdirSync(tempDir, { recursive: true, mode: 0o700 })
-  const env = { ...process.env, TMPDIR: tempDir, TMP: tempDir, TEMP: tempDir }
+  const env = { ...baseEnv, TMPDIR: tempDir, TMP: tempDir, TEMP: tempDir }
   delete env[RUN_TOKEN_ENV]
   delete env[RUN_PORT_ENV]
   if (contextServer?.token) {

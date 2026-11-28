@@ -1,0 +1,44 @@
+api_version: hub-plugin/v1
+id: task-board
+name: 任务看板
+version: 0.12.0
+description: 在同一个看板管理任务与运行记录，支持本机 Codex 和 DSH 执行器。
+tags: [ai, collaboration]
+host:
+  entry: ./hub-host.mjs
+config_schema:
+  type: object
+  additionalProperties: false
+  properties:
+    workspace: { type: string }
+    codexSandbox: { enum: [read-only, workspace-write, danger-full-access] }
+    parallelism: { type: integer, minimum: 1, maximum: 16 }
+    timeoutMs: { type: integer, minimum: 1000, maximum: 86400000 }
+    maxTokens: { type: integer, minimum: 0, maximum: 100000000 }
+    dshModels:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [provider, id]
+        properties:
+          provider: { type: string, pattern: '^[A-Za-z0-9._-]+$' }
+          id: { type: string, pattern: '^[A-Za-z0-9/._-]+$' }
+          name: { type: string }
+ui:
+  mode: module
+  dir: dist
+  entry: hub-client.js
+  slots:
+    - slot: sidebar.nav
+      id: task-board.nav
+      label: 任务看板
+      group: AI 协作
+      route: /p/task-board
+      icon: ListTodo
+      order: 20
+    - slot: page
+      id: task-board.page
+      label: 任务看板
+      route: /p/task-board
+      export: mount

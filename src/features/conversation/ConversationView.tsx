@@ -38,7 +38,7 @@ export function ConversationView({
   defaultSendMode: DefaultSendMode
   onBack: () => void
   save: BoardSaveFn
-  openSession: (id: string) => void
+  openSession?: (id: string) => void
 }) {
   const executor = executors.find(row => row.id === task.executorId)
   const { transcript, error } = useConversation(task.id, task.runs[0])
@@ -150,7 +150,7 @@ export function ConversationView({
               )}
             </Button>
 
-            {task.engine === "dsh" && task.session && (
+            {openSession && task.engine === "dsh" && task.session && (
               <Button variant="ghost" size="sm" className="text-link" onClick={() => openSession(task.session!)}>
                 <span>打开 DSH 会话</span>
                 <ExternalLink className="size-3.5" aria-hidden="true" />

@@ -4,10 +4,11 @@ import { createInterface } from "node:readline"
 const UNAVAILABLE_MESSAGE = "无法读取 Codex 模型目录，请检查本机 Codex 登录或配置后重试。"
 
 // Discovery uses an ephemeral stdio JSON-RPC connection; task runs use `codex exec`.
-export function readCodexModels(workdir, launch = spawn) {
+export function readCodexModels(workdir, launch = spawn, env) {
   return new Promise((resolve, reject) => {
     const child = launch("codex", ["app-server", "--listen", "stdio://"], {
       cwd: workdir,
+      env,
       stdio: ["pipe", "pipe", "ignore"],
     })
     const lines = createInterface({ input: child.stdout })

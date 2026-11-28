@@ -1,7 +1,7 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react"
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import Markdown from "react-markdown"
 import { Check, Copy, Cpu, FolderOpen, GitBranch, Loader2, MessageSquareText, Paperclip } from "lucide-react"
-import { endpoint } from "../../shared/api/client"
+import { attachmentUrl, requestRaw } from "../../shared/api/client"
 import { Alert, AlertDescription } from "../../shared/components/ui/alert"
 import { Button } from "../../shared/components/ui/button"
 import { EngineAvatar, EngineIcon } from "../../shared/components/engine-badge"
@@ -78,23 +78,48 @@ function MarkdownReply({ text }: { text: string }) {
   )
 }
 
+function useAttachmentUrl(path: string | undefined) {
+  const direct = path ? attachmentUrl(path) : null
+  const [objectUrl, setObjectUrl] = useState<string>()
+  useEffect(() => {
+    if (direct || !path) return
+    const controller = new AbortController()
+    let url: string | undefined
+    void requestRaw(path, { signal: controller.signal }).then(response => {
+      if (!response.ok) throw new Error("Attachment request failed")
+      return response.blob()
+    }).then(blob => {
+      if (controller.signal.aborted) return
+      url = URL.createObjectURL(blob)
+      setObjectUrl(url)
+    }).catch(() => {})
+    return () => {
+      controller.abort()
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [path, direct])
+  return direct ?? objectUrl
+}
+
+function AttachmentLink({ file }: { file: TaskAttachment }) {
+  const query = new URLSearchParams({ id: file.id })
+  const download = useAttachmentUrl(`attachment?${query}`)
+  query.set("preview", "1")
+  const preview = useAttachmentUrl(file.inline ? `attachment?${query}` : undefined)
+  return <a className="grid min-w-0 gap-1 rounded-lg border bg-card p-2 text-xs text-link hover:underline"
+    href={download} download={file.name} aria-label={`下载 ${file.name}`}>
+    {preview && <img className="max-h-48 max-w-full rounded object-contain" loading="lazy" src={preview} alt={file.name} />}
+    <span className="flex min-w-0 items-center gap-1.5">
+      <Paperclip className="size-3 shrink-0" aria-hidden="true" />
+      <span className="break-all">{file.name}</span>
+    </span>
+  </a>
+}
+
 function AttachmentLinks({ files, label }: { files: TaskAttachment[]; label: string }) {
   if (!files.length) return null
   return <div className="grid max-w-full gap-2" aria-label={label}>
-    {files.map(file => {
-      const query = new URLSearchParams({ id: file.id })
-      const download = endpoint(`attachment?${query}`).href
-      query.set("preview", "1")
-      return <a key={file.id} className="grid min-w-0 gap-1 rounded-lg border bg-card p-2 text-xs text-link hover:underline"
-        href={download} download={file.name} aria-label={`下载 ${file.name}`}>
-        {file.inline && <img className="max-h-48 max-w-full rounded object-contain" loading="lazy"
-          src={endpoint(`attachment?${query}`).href} alt={file.name} />}
-        <span className="flex min-w-0 items-center gap-1.5">
-          <Paperclip className="size-3 shrink-0" aria-hidden="true" />
-          <span className="break-all">{file.name}</span>
-        </span>
-      </a>
-    })}
+    {files.map(file => <AttachmentLink key={file.id} file={file} />)}
   </div>
 }
 

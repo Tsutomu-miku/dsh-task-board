@@ -14,7 +14,7 @@ import { RunActivity } from "./RunActivity"
 import { RunMetrics } from "./RunMetrics"
 import { useRunEvents } from "./useRunEvents"
 
-function RunRecordCard({ run, openSession }: { run: RunRecord; openSession: (id: string) => void }) {
+function RunRecordCard({ run, openSession }: { run: RunRecord; openSession?: (id: string) => void }) {
   const activity = useRunEvents(run)
   return (
     <div className="settings-card-surface grid gap-3 p-4">
@@ -40,7 +40,7 @@ function RunRecordCard({ run, openSession }: { run: RunRecord; openSession: (id:
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
-        {run.session && run.executor.engine === "dsh" && (
+        {openSession && run.session && run.executor.engine === "dsh" && (
           <Button variant="ghost" size="xs" className="text-link" onClick={() => openSession(run.session!)}>
             打开 DSH 会话
             <ExternalLink className="size-3" aria-hidden="true" />
@@ -72,7 +72,7 @@ export function RunHistoryDialog({
 }: {
   task: TaskItem
   onClose: () => void
-  openSession: (id: string) => void
+  openSession?: (id: string) => void
 }) {
   return (
     <Dialog open onOpenChange={open => { if (!open) onClose() }}>

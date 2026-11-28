@@ -5,7 +5,8 @@
   "scripts": {
     "build": "tailwindcss -i src/styles/tokens.css -o dist/styles.css --minify && node build-client.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test"
+    "test": "node --test",
+    "lint": "find server test -name '*.mjs' -exec node --check {} \\; && node --check hub-host.mjs && node --check index.mjs"
   },
   "devDependencies": {
     "@tailwindcss/cli": "4.3.5",

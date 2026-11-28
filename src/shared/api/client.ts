@@ -1,11 +1,26 @@
 import type { BoardAction, BoardSync, EnvironmentInfo, GitDelivery, RunEvent, TaskWorktree, Transcript } from "../types/board"
 
+type HostTransport = (path: string, init?: RequestInit) => Promise<Response>
+let hostTransport: HostTransport | undefined
+
+export function setHostTransport(transport?: HostTransport) {
+  hostTransport = transport
+}
+
+export function attachmentUrl(path: string) {
+  return hostTransport ? null : endpoint(path).href
+}
+
+export function requestRaw(path: string, init?: RequestInit) {
+  return hostTransport ? hostTransport(path, init) : fetch(endpoint(path), init)
+}
+
 export function endpoint(path: string): URL {
   return new URL(`api/dsh-task-board/${path}`, document.baseURI)
 }
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(endpoint(path), init)
+  const response = await requestRaw(path, init)
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}))
     throw new Error(payload.error ?? "看板请求失败，请检查 DSH 连接。")

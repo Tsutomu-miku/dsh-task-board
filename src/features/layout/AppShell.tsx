@@ -12,7 +12,7 @@ import { ExecutorsPage } from "../executors/ExecutorsPage"
 
 type ActiveSection = "board" | "executors"
 
-export function AppShell({ openSession }: { openSession: (id: string) => void }) {
+export function AppShell({ openSession }: { openSession?: (id: string) => void }) {
   const { board, loading, error, save } = useBoard()
   const [section, setSection] = useState<ActiveSection>("board")
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)

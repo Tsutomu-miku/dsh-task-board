@@ -3,7 +3,7 @@ import { MAX_ATTACHMENT_BYTES } from "../domain/attachments.mjs"
 
 const API_PREFIX = "/api/dsh-task-board/"
 const MAX_BODY_BYTES = 100_000
-const MAX_ACTION_BYTES = Math.ceil(MAX_ATTACHMENT_BYTES / 3) * 4 + MAX_BODY_BYTES
+export const MAX_ACTION_BYTES = Math.ceil(MAX_ATTACHMENT_BYTES / 3) * 4 + MAX_BODY_BYTES
 const BASE_HEADERS = {
   "cache-control": "no-store",
   "x-content-type-options": "nosniff",
@@ -42,18 +42,18 @@ function queryInteger(query, key, min, max = Number.MAX_SAFE_INTEGER) {
   return value
 }
 
-export function registerRoutes(ctx, { board, css, environment }) {
-  function register(path, methods, handler) {
-    ctx.effect(() =>
-      ctx.connection.fetch.register({
-        path: API_PREFIX + path,
-        methods,
-        requestBody: "buffered",
-        fetch: handler,
-      })
-    )
-  }
+export function registerRoutes(ctx, services) {
+  defineRoutes(services, (path, methods, handler) => {
+    ctx.effect(() => ctx.connection.fetch.register({
+      path: API_PREFIX + path,
+      methods,
+      requestBody: "buffered",
+      fetch: handler,
+    }))
+  })
+}
 
+export function defineRoutes({ board, css, environment }, register) {
   function registerJson(path, method, handler) {
     register(path, [method], async request => {
       try {
