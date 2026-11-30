@@ -1,8 +1,10 @@
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { setTimeout as delay } from "node:timers/promises"
+import { Worker } from "node:worker_threads"
 import test from "node:test"
 import { apply, withSharedMemory } from "../hub-host.mjs"
 import { runDshCli } from "../server/runners/dsh-cli/runner.mjs"
@@ -38,6 +40,62 @@ test("the Loom host opens its own board, reuses the route handlers and serves CS
   await original()
   const reloaded = await routes.get("GET/state").handler(request)
   assert.equal(reloaded.body.cards[0].title, "Persisted")
+})
+
+test("a send waiting on the board database keeps the Loom host responsive", { skip: process.platform === "win32" }, async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), "board-loom-lock-"))
+  const routes = new Map(), actions = new Map(), notices = []
+  let dispose, lock
+  t.after(async () => { await lock?.terminate(); await dispose?.(); await rm(dataDir, { recursive: true, force: true }) })
+  await writeFile(join(dataDir, "dsh"), [
+    "#!/bin/sh", "cat >/dev/null", `printf '%s\\n' '{"type":"final","text":"fixture reply"}'`, "",
+  ].join("\n"), { mode: 0o700 })
+  const path = process.env.PATH
+  try {
+    process.env.PATH = dataDir + ":" + path
+    apply({
+      config: { injectMemoryContext: false }, dataDir, pluginDir: new URL("../", import.meta.url).pathname,
+      onDispose(fn) { dispose = fn },
+      getService(name) { if (name === "notify") return { send: notice => notices.push(notice) } },
+      registerRoute(route) { routes.set(route.method + route.path, route) },
+      registerAction(action) { actions.set(action.id, action) },
+    })
+  } finally { process.env.PATH = path }
+  const request = (route, body) => routes.get(route).handler({
+    query: {}, headers: body ? { "content-type": "application/json" } : {},
+    signal: new AbortController().signal, body,
+  })
+  const { body: card } = await request("POST/action", { action: "create", title: "Fixture", prompt: "Fixture" })
+  lock = new Worker(`
+    const { parentPort, workerData } = require("node:worker_threads");
+    const { DatabaseSync } = require("node:sqlite");
+    const db = new DatabaseSync(workerData);
+    db.exec("BEGIN IMMEDIATE");
+    parentPort.postMessage("locked");
+    parentPort.once("message", () => { db.exec("ROLLBACK"); db.close(); });
+  `, { eval: true, execArgv: [], workerData: join(dataDir, "task-board.sqlite") })
+  await new Promise((resolve, reject) => { lock.once("message", resolve); lock.once("error", reject) })
+  let settled = false
+  const send = request("POST/action", { action: "send", id: card.id, prompt: "Verify", executorId: "local-dsh" })
+    .finally(() => { settled = true })
+  try {
+    await delay(60)
+    assert.equal(settled, false)
+    assert.match((await request("GET/styles.css")).raw.headers.get("content-type"), /text\/css/)
+  } finally { lock.postMessage("release") }
+  const response = await send
+  assert.equal(response.status, 200)
+  const runId = response.body.id
+  const deadline = Date.now() + 5000
+  let run
+  while (Date.now() < deadline) {
+    run = await actions.get("get_run").handler({ input: { cardId: card.id, runId } })
+    if (run.data?.status === "succeeded" && notices.length) break
+    await delay(20)
+  }
+  assert.equal(run.data.status, "succeeded")
+  assert.equal(run.data.reply, "fixture reply")
+  assert.equal(notices[0]?.dedupKey, runId)
 })
 
 test("DSH CLI uses stdin, emits progress, and stores the final assistant reply", async () => {

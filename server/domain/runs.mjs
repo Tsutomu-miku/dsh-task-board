@@ -4,7 +4,7 @@ import { assertUuid, BoardError, requireText } from "../errors.mjs"
 import { parseMessageAttachments } from "./attachments.mjs"
 import { createHandoff, taskBrief, withHandoff } from "./handoff.mjs"
 import { normalizeModel } from "./models.mjs"
-import { containsPath, gitDelivery } from "./workspaces.mjs"
+import { containsPath, gitDelivery, gitHead } from "./workspaces.mjs"
 
 const RESULT_LABELS = {
   succeeded: "运行成功", failed: "运行失败", stopped: "运行已停止", interrupted: "运行已中断",
@@ -118,7 +118,7 @@ export function createRunManager({
       ...(input.attachments?.length && queued ? { attachments: input.attachments } : {}),
       ...(generation ? { workspaceGeneration: generation } : {}),
       ...(legacy ? { legacyWorkspace: true } : {}),
-      baseCommit: gitDelivery(workdir)?.commit,
+      baseCommit: gitHead(workdir) ?? undefined,
       ...(handoff ? { handoff: {
         sourceRunId: handoff.sourceRunId, afterRunId: handoff.afterRunId,
         includedRunIds: handoff.context.turns.map(turn => turn.runId),

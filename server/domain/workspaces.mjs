@@ -207,8 +207,12 @@ export function createWorkspaces(database) {
   return { plan, prepare, list, merge, cleanup, hasRecords: card => records(card).length > 0 }
 }
 
+export function gitHead(workdir) {
+  return read(workdir, "rev-parse", "HEAD")
+}
+
 export function gitDelivery(workdir, { diff = false, baseCommit } = {}) {
-  const commit = read(workdir, "rev-parse", "HEAD")
+  const commit = gitHead(workdir)
   if (!commit) return null
   const status = (read(workdir, "status", "--porcelain=v1", "-z", "--untracked-files=all") ?? "").split("\0")
   const branch = read(workdir, "symbolic-ref", "--short", "HEAD")
