@@ -1,11 +1,8 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { parsePluginConfig, resolveWorkspace } from "./server/config.mjs"
-import { openBoard } from "./server/domain/board-service.mjs"
+import { parsePluginConfig } from "./server/config.mjs"
 import { defineRoutes, MAX_ACTION_BYTES } from "./server/http/router.mjs"
-import { createEnvironment } from "./server/runners/environment.mjs"
-import { createRunnerDispatcher } from "./server/runners/index.mjs"
-import { runDshCli } from "./server/runners/dsh-cli/runner.mjs"
+import { openBoardWorker } from "./server/loom/worker-client.mjs"
 import { registerBoardActions } from "./server/domain/loom-actions.mjs"
 
 function publicState(state) {
@@ -41,28 +38,13 @@ export function apply(ctx) {
   const cliEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
     !/^(?:LOOM_|NASHUB_|HUB_SOURCE_TOKEN$|MULTICA_)/.test(key)))
   const dshModels = (ctx.config.dshModels ?? []).map(model => ({ ...model, efforts: [] }))
-  const catalog = {
-    agentPresets: { list: async () => [] },
-    sessionController: {
-      modelCatalog: async () => ({
-        groups: [...new Set(dshModels.map(model => model.provider))].map(id => ({
-          id, name: id, models: dshModels.filter(model => model.provider === id),
-        })),
-      }),
-    },
-  }
-  const environment = createEnvironment(catalog, cliEnv)
-  const dispatch = createRunnerDispatcher(catalog, {
-    environment, codexTempDir: join(ctx.dataDir, "codex-tmp"), enableContext: false,
-    baseEnv: cliEnv,
-    dshRunner: options => runDshCli(options, { baseEnv: cliEnv, dataDir: ctx.dataDir }),
-  })
-  const run = async task => dispatch(await withSharedMemory(task, ctx))
   // Loom validates the next plugin graph before disposing the current instance.
-  // Open the fenced database on the first request after the graph is active.
-  let board
-  const getBoard = () => board ??= openBoard({
-    ...options, database: join(ctx.dataDir, "task-board.sqlite"), models: environment.models, run,
+  // Start the worker lazily so the previous instance can release the database lease.
+  const worker = openBoardWorker({ options, dshModels, dataDir: ctx.dataDir, cliEnv,
+    injectMemory: ctx.config.injectMemoryContext !== false,
+    async rolePrompt(rolePrompt) {
+      return (await withSharedMemory({ rolePrompt }, ctx)).rolePrompt
+    },
     onRunFinished({ runId, status }) {
       if (!["succeeded", "failed"].includes(status)) return
       return ctx.getService("notify")?.send({
@@ -72,11 +54,13 @@ export function apply(ctx) {
       })
     },
   })
-  ctx.onDispose(() => board?.close())
-  registerBoardActions(ctx, getBoard, options.workdir)
+  ctx.onDispose(() => worker.close())
+  const board = Object.fromEntries(["read", "delivery", "worktrees", "file", "conversation", "events", "activity", "act"]
+    .map(method => [method, (...args) => worker.call(method, ...args)]))
+  registerBoardActions(ctx, () => board, options.workdir, (id, input, actor) => worker.call("action", id, input, actor))
   defineRoutes({
-    getBoard, css,
-    environment: (dir, refresh) => environment.read(dir ? resolveWorkspace(dir) : options.workdir, refresh),
+    board, css,
+    environment: (dir, refresh) => worker.call("environment", dir, refresh),
   }, (path, methods, handle) => {
     for (const method of methods) {
       ctx.registerRoute({

@@ -92,10 +92,10 @@ export function defineRoutes({ board, css, environment, getBoard = () => board }
     const id = new URL(request.url).searchParams.get("card")
     return getBoard().worktrees(assertUuid(id, "任务编号"))
   })
-  register("attachment", ["GET"], request => {
+  register("attachment", ["GET"], async request => {
     try {
       const query = new URL(request.url).searchParams
-      const file = getBoard().file(assertUuid(query.get("id"), "附件编号"))
+      const file = await getBoard().file(assertUuid(query.get("id"), "附件编号"))
       const inline = query.get("preview") === "1" && file.inline
       const filename = encodeURIComponent(file.name.toWellFormed()).replace(/['()*]/g, value => `%${value.charCodeAt(0).toString(16).toUpperCase()}`)
       return new Response(file.bytes, { headers: {

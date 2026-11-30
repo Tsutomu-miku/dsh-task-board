@@ -12,7 +12,7 @@ const attemptSummary = run => ({
   error: run.error, output: run.output?.slice(-4000),
 })
 
-export function registerBoardActions(ctx, getBoard, defaultWorkdir) {
+export function registerBoardActions(ctx, getBoard, defaultWorkdir, dispatch) {
   const cardFor = (board, id) => {
     const card = board.read().cards.find(card => card.id === assertUuid(id, "卡片编号"))
     if (!card) throw new BoardError(404, "找不到任务卡片。")
@@ -88,6 +88,7 @@ export function registerBoardActions(ctx, getBoard, defaultWorkdir) {
       id, name, description: name, risk, timeout_seconds: 10,
       input_schema: { type: "object", additionalProperties: false, properties, required },
       async handler({ input, actor }) {
+        if (dispatch) return dispatch(id, input, actor)
         try {
           return { ok: true, summary: name, data: await handle(getBoard(), input, actor) }
         } catch (error) {
