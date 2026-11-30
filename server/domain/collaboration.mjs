@@ -26,7 +26,7 @@ export const BOARD_RUN_TOOLS = [
   },
 ]
 
-export function createCollaboration({ storage, cards, executors }) {
+export function createCollaboration({ storage, cards, executors, outcomeOnly }) {
   const store = createWorkflowRepository(storage.db)
   const access = new Map()
   const tokens = new Map()
@@ -34,6 +34,7 @@ export function createCollaboration({ storage, cards, executors }) {
   let runs
   let callback
   let enabled = true
+  const canDelegate = executor => !outcomeOnly && executor.agentTools === true
 
   function active(runId) {
     const entry = access.get(runId)
@@ -52,7 +53,7 @@ export function createCollaboration({ storage, cards, executors }) {
       return { accepted: true, outcome: job.outcome }
     }
     if (name !== DELEGATE) throw new BoardError(404, "未知的看板工具。")
-    if (!executor.agentTools) throw new BoardError(403, "当前执行器尚未启用自动交接。")
+    if (!canDelegate(executor)) throw new BoardError(403, "当前执行器尚未启用自动交接。")
     if (job.delegated || attempt.dispatchDepth >= 5) throw new BoardError(409, "该轮已交接或已达到 5 层交接上限。")
     const target = executors.get(input.executorId)
     if (!target.enabled || !target.agentTools || target.id === executor.id) {
@@ -76,14 +77,14 @@ export function createCollaboration({ storage, cards, executors }) {
       return callback?.close()
     },
     authorize(job, attempt, executor) {
-      const token = executor.engine === "codex" ? randomBytes(32).toString("hex") : null
+      const token = executor.engine === "codex" || outcomeOnly ? randomBytes(32).toString("hex") : null
       if (token) {
         callback ??= openRunCallback(key => active(tokens.get(key)),
           (key, name, args) => runTool(tokens.get(key), name, args))
         tokens.set(token, job.runId)
       }
       access.set(job.runId, { job, attempt, executor, token })
-      return { token, port: token ? callback.port : null, canDelegate: executor.agentTools === true,
+      return { token, port: token ? callback.port : null, canDelegate: canDelegate(executor),
         bindDshAgent(agent) { dshAgents.set(agent, job.runId) } }
     },
     revoke(runId) {
@@ -93,15 +94,15 @@ export function createCollaboration({ storage, cards, executors }) {
     },
     hasDshTool(agent, name) {
       const entry = active(dshAgents.get(agent))
-      return Boolean(entry && (name === OUTCOME || (name === DELEGATE && entry.executor.agentTools)))
+      return Boolean(entry && (name === OUTCOME || (name === DELEGATE && canDelegate(entry.executor))))
     },
     agentTool(name, args, agent) { return runTool(dshAgents.get(agent), name, args) },
     rolePrompt(card, executor, includeInstructions) {
       const parts = [
         includeInstructions ? executor.instructions : null,
-        `Board task ${card.id}. If blocked, delivering, or leaving work pending, call board_set_outcome with the corresponding status and a concise reason.`,
+        `Board task ${card.id}. The board saves your reply and moves successful runs to review automatically. Use board_set_outcome to record a blocker, leave work pending, or add a handoff note.`,
       ]
-      if (executor.agentTools) {
+      if (canDelegate(executor)) {
         const targets = executors.list().filter(item => item.enabled && item.agentTools && item.id !== executor.id)
           .map(item => ({ id: item.id, name: item.name, engine: item.engine }))
         if (targets.length) parts.push(`Only hand off when it advances this task. Available board_delegate targets: ${JSON.stringify(targets)}`)

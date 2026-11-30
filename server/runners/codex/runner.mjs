@@ -20,6 +20,7 @@ export function codexArgs(session, sandbox, model, contextServer, images = []) {
       "-c", `mcp_servers.dsh_task_board.command=${JSON.stringify(contextServer.command)}`,
       "-c", `mcp_servers.dsh_task_board.args=${JSON.stringify(contextServer.args)}`,
     )
+    if (contextServer.required) args.push("-c", "mcp_servers.dsh_task_board.required=true")
     if (contextServer.token) {
       args.push(
         "-c", `mcp_servers.dsh_task_board.env_vars=${JSON.stringify([RUN_TOKEN_ENV, RUN_PORT_ENV])}`,

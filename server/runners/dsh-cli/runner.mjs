@@ -2,17 +2,31 @@ import { spawn } from "node:child_process"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
+import { RUN_PORT_ENV, RUN_TOKEN_ENV } from "../../domain/run-callback.mjs"
 
 export async function runDshCli(options, { dataDir, baseEnv, launch = spawn }) {
-  const { executor, prompt, workdir, session, signal, onSession, onEvent, onPreview } = options
+  const { executor, prompt, workdir, session, signal, onSession, onEvent, onPreview, contextServer } = options
   let temporary
   const args = ["--profile", "headless"]
   try {
+    const patches = []
     if (executor.model) {
-      temporary = await mkdtemp(join(dataDir, "dsh-model-"))
-      const patch = join(temporary, "model.yml")
       const { provider, id } = executor.model
-      await writeFile(patch, JSON.stringify([{ id: "agent-default-model", config: { provider, model: id } }]), { mode: 0o600 })
+      patches.push({ id: "agent-default-model", config: { provider, model: id } })
+    }
+    if (contextServer) {
+      patches.push({ insert: [{
+        id: "mcp-dsh-task-board-run", name: "@deepseek-ai/dsh-mcp-client", config: {
+          serverName: "dsh_task_board", transport: "stdio", command: contextServer.command, args: contextServer.args,
+          env: { [RUN_TOKEN_ENV]: contextServer.token, [RUN_PORT_ENV]: String(contextServer.port) },
+          startupTimeoutMs: 10000, failOnStartupError: true,
+        },
+      }] })
+    }
+    if (patches.length) {
+      temporary = await mkdtemp(join(dataDir, "dsh-run-"))
+      const patch = join(temporary, "runtime.json")
+      await writeFile(patch, JSON.stringify(patches), { mode: 0o600, flag: "wx" })
       args.push("--patch", patch)
     }
     args.push("--json", "--permission-mode", "read-only", "--approval-policy", "never")

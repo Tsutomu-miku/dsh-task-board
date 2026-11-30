@@ -1,6 +1,7 @@
 node_modules/
 dist/*
 !dist/hub-client.js
+!dist/board-run-mcp.cjs
 !dist/styles.css
 .data/
 *.tgz

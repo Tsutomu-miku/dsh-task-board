@@ -29,3 +29,14 @@ await build({
   minify: true,
   legalComments: "inline",
 })
+
+await build({
+  entryPoints: ["server/mcp/run-tools.mjs"],
+  outfile: "dist/board-run-mcp.cjs",
+  bundle: true,
+  format: "cjs",
+  platform: "node",
+  target: "node22",
+  minify: true,
+  legalComments: "inline",
+})
