@@ -22,7 +22,7 @@ const catalog = {
 }
 const environment = createEnvironment(catalog, cliEnv)
 const dispatch = createRunnerDispatcher(catalog, {
-  environment, codexTempDir: join(dataDir, "codex-tmp"), enableContext: false,
+  environment, codexTempDir: join(dataDir, "codex-tmp"), outcomeOnly: true,
   baseEnv: cliEnv,
   dshRunner: task => runDshCli(task, { baseEnv: cliEnv, dataDir }),
 })
@@ -50,7 +50,7 @@ async function run(task) {
 
 let board
 const getBoard = () => board ??= openBoard({
-  ...options, database: join(dataDir, "task-board.sqlite"), models: environment.models, run,
+  ...options, database: join(dataDir, "task-board.sqlite"), models: environment.models, run, outcomeOnly: true,
   onRunFinished: result => parentPort.postMessage({ type: "finished", result }),
 })
 const actions = new Map()

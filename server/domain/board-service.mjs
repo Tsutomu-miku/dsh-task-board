@@ -15,7 +15,7 @@ import { createWorkspaces, gitDelivery } from "./workspaces.mjs"
 
 export function openBoard({
   database, workdir, run, codexSandbox = "read-only", presets = async () => [], models = async () => [],
-  parallelism, timeoutMs, maxTokens, onRunFinished,
+  parallelism, timeoutMs, maxTokens, onRunFinished, outcomeOnly = false,
 }) {
   const storage = openDatabase(database)
   const shutdown = new AbortController()
@@ -37,7 +37,7 @@ export function openBoard({
       atomic(operation) { assertOpen(); return storage.atomic(operation) },
     })
     const cards = createCardManager({ store, executors, replies, events, queue, storage, workdir })
-    const collaboration = createCollaboration({ storage, cards, executors })
+    const collaboration = createCollaboration({ storage, cards, executors, outcomeOnly })
     const workspaces = createWorkspaces(database)
     const runs = createRunManager({
       cards, executors, events, replies, queue, storage, run, workspaces,

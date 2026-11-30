@@ -154,6 +154,78 @@ test("Loom Actions create, list, dispatch and read the existing board", async t 
   assert.equal(completed.data.output, "fixture reply")
 })
 
+test("Loom Codex and DSH runs can record an outcome with a run-scoped MCP tool", { skip: process.platform === "win32" }, async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), "board-loom-outcome-"))
+  let dispose
+  t.after(async () => { await dispose?.(); await rm(dataDir, { recursive: true, force: true }) })
+  const fixture = `#!${process.execPath}
+    import assert from "node:assert/strict"
+    import { readFileSync } from "node:fs"
+    import { Client } from ${JSON.stringify(import.meta.resolve("@modelcontextprotocol/sdk/client/index.js"))}
+    import { StdioClientTransport } from ${JSON.stringify(import.meta.resolve("@modelcontextprotocol/sdk/client/stdio.js"))}
+    const dsh = process.argv.includes("--profile")
+    let config
+    if (dsh) {
+      const patches = JSON.parse(readFileSync(process.argv[process.argv.indexOf("--patch") + 1], "utf8"))
+      config = patches.find(patch => patch.insert)?.insert[0].config
+      assert.equal(config.failOnStartupError, true)
+    } else {
+      assert.ok(process.argv.includes("mcp_servers.dsh_task_board.required=true"))
+      const value = name => {
+        const prefix = "mcp_servers.dsh_task_board." + name + "="
+        return JSON.parse(process.argv.find(arg => arg.startsWith(prefix)).slice(prefix.length))
+      }
+      config = { command: value("command"), args: value("args"),
+        env: Object.fromEntries(value("env_vars").map(name => [name, process.env[name]])) }
+    }
+    assert.match(readFileSync(0, "utf8"), /moves successful runs to review automatically/)
+    const client = new Client({ name: "fixture-runner", version: "1.0.0" }, { capabilities: {} })
+    const transport = new StdioClientTransport({ ...config, stderr: "ignore" })
+    await client.connect(transport)
+    assert.deepEqual((await client.listTools()).tools.map(tool => tool.name), ["board_set_outcome"])
+    const result = await client.callTool({ name: "board_set_outcome", arguments: { status: "blocked", reason: "Awaiting the fixture" } })
+    assert.deepEqual(result.structuredContent, { accepted: true, outcome: { status: "blocked", reason: "Awaiting the fixture" } })
+    await client.close()
+    const event = dsh ? [{ type: "final", text: "Fixture result" }] : [
+      { type: "item.completed", item: { type: "agent_message", text: "Fixture result" } },
+      { type: "turn.completed" },
+    ]
+    for (const row of event) console.log(JSON.stringify(row))
+  `
+  await Promise.all(["codex", "dsh"].map(name => writeFile(join(dataDir, name), fixture, { mode: 0o700 })))
+  const routes = new Map()
+  const path = process.env.PATH
+  try {
+    process.env.PATH = dataDir + ":" + path
+    apply({
+      config: { injectMemoryContext: false }, dataDir, pluginDir: new URL("../", import.meta.url).pathname,
+      onDispose(fn) { dispose = fn }, getService() {}, registerAction() {},
+      registerRoute(route) { routes.set(route.method + route.path, route) },
+    })
+  } finally { process.env.PATH = path }
+  const request = (route, body) => routes.get(route).handler({
+    query: {}, headers: body ? { "content-type": "application/json" } : {},
+    signal: new AbortController().signal, body,
+  })
+  for (const engine of ["codex", "dsh"]) {
+    const card = (await request("POST/action", { action: "create", title: "Fixture " + engine, prompt: "Verify" })).body
+    assert.equal((await request("POST/action", {
+      action: "send", id: card.id, prompt: "Verify", executorId: "local-" + engine,
+    })).status, 200)
+    const deadline = Date.now() + 15000
+    let result
+    while (Date.now() < deadline) {
+      result = (await request("GET/state")).body.cards.find(row => row.id === card.id)
+      if (result.runs[0]?.finished) break
+      await delay(40)
+    }
+    assert.equal(result.runs[0].status, "succeeded", result.runs[0].error)
+    assert.equal(result.runs[0].output, "Fixture result")
+    assert.equal(result.status, "blocked")
+    assert.equal(result.blockedReason, "Awaiting the fixture")
+  }
+})
+
 test("the optional memory context is bounded and only added to a new runner session", async () => {
   const context = { config: {}, getService: () => ({
     readCore: async () => ({ user: "# USER\n", memory: "<!-- loom-memory fixture -->\n请保留原部署。" + "x".repeat(3000) + "共享约定" }),
