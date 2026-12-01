@@ -20,14 +20,22 @@
   --dsw-alias-button-info-fill: var(--btn-primary-bg);
   --dsw-alias-button-info-hover: var(--btn-primary-hover);
   --dsw-alias-interactive-bg-hover: var(--bg-hover);
-  --dsw-alias-link: var(--status-info-fg);
-  --dsw-alias-state-business-primary: var(--status-info-fg);
+  --dsw-alias-link: var(--brand-fg, var(--status-info-fg));
+  --dsw-alias-state-business-primary: var(--brand-primary, var(--btn-primary-bg));
   --dsw-alias-state-error-primary: var(--status-danger-fg);
   --dsw-alias-state-warn-primary: var(--status-warn);
   --dsw-alias-state-warn-label: var(--status-warn-fg);
   --dsw-alias-state-success-primary: var(--status-ok-fg);
-  --dsw-static-deepseek-500: var(--status-info-fg);
-  --dsw-static-violet-600: var(--status-info-fg);
+}
+
+.loom-task-board[data-theme] .dsh-task-board {
+  --board-brand: var(--brand-fg, var(--dsw-alias-state-business-primary));
+  --board-brand-soft: var(--brand-soft, var(--bg-selected));
+  --color-ring: var(--accent-focus);
+  --engine-dsh: var(--status-info-fg);
+  --engine-codex: var(--brand-fg, var(--btn-primary-bg));
+  --board-shadow-card: 0 0 0 0.5px var(--board-line), var(--shadow-card, 0 0 transparent);
+  --board-shadow-elevated: var(--shadow-elevated, 0 8px 24px #0002);
 }
 
 .loom-task-board,
