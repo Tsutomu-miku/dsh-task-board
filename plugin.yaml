@@ -2,7 +2,7 @@ api_version: hub-plugin/v1
 id: task-board
 name: 任务看板
 version: 0.13.0
-description: 在同一个看板管理任务与运行记录，支持本机 Codex 和 DSH 执行器。
+description: 在同一个看板管理任务与运行记录，发现并使用 Loom 中支持工作区执行的 AI 引擎。
 tags: [ai, collaboration]
 host:
   entry: ./hub-host.mjs

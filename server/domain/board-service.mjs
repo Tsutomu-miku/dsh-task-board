@@ -16,6 +16,7 @@ import { createWorkspaces, gitDelivery } from "./workspaces.mjs"
 export function openBoard({
   database, workdir, run, codexSandbox = "read-only", presets = async () => [], models = async () => [],
   parallelism, timeoutMs, maxTokens, onRunFinished, outcomeOnly = false,
+  engineCatalog,
 }) {
   const storage = openDatabase(database)
   const shutdown = new AbortController()
@@ -32,7 +33,7 @@ export function openBoard({
     const queue = createQueueRepository(storage.db)
     const context = createBoardContext(storage.db, replies)
     const executors = createExecutorManager({
-      store: createExecutorRepository(storage.db), codexSandbox, presets, models, workdir,
+      store: createExecutorRepository(storage.db), codexSandbox, presets, models, workdir, engineCatalog,
       inUse: id => store.list({ metadata: true }).some(card => card.executorId === id) || queue.list().some(message => message.executorId === id),
       atomic(operation) { assertOpen(); return storage.atomic(operation) },
     })
@@ -55,6 +56,7 @@ export function openBoard({
     runs.drain()
 
     return {
+      refreshExecutors() { assertOpen(); storage.atomic(executors.seed) },
       read(after) {
         assertOpen()
         const revision = store.revision()

@@ -4,7 +4,7 @@ import dshLogo from "../assets/icons/dsh.svg"
 import { ENGINES, type Engine } from "../types/board"
 import { cn } from "../lib/utils"
 
-const logos = { dsh: dshLogo, codex: codexLogo }
+const logos: Record<string, string | undefined> = { dsh: dshLogo, codex: codexLogo }
 
 export function EngineIcon({ engine, className }: { engine: Engine; className?: string }) {
   if (typeof logos[engine] !== "string") return <Terminal aria-hidden="true" className={cn("size-3.5 shrink-0", className)} />
@@ -46,7 +46,7 @@ export function EngineChip({ engine, label, className }: { engine: Engine; label
       )}
     >
       <EngineIcon engine={engine} className="size-3" />
-      <span className="truncate">{label ?? ENGINES[engine] ?? "旧执行器"}</span>
+      <span className="truncate">{label ?? ENGINES[engine] ?? engine}</span>
     </span>
   )
 }

@@ -17,7 +17,7 @@ import { Textarea } from "../../shared/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../shared/components/ui/select"
 import { ModelPicker } from "../../shared/components/model-picker"
 import { useEnvironment } from "../../shared/hooks/use-environment"
-import { SANDBOX_LABELS, type BoardSaveFn, type Engine, type Executor, type ModelSelection, type SandboxMode } from "../../shared/types/board"
+import { ENGINES, SANDBOX_LABELS, type BoardSaveFn, type Engine, type Executor, type ModelSelection, type SandboxMode } from "../../shared/types/board"
 
 export function ExecutorFormDialog({
   existing,
@@ -32,7 +32,7 @@ export function ExecutorFormDialog({
   onClose: () => void
   save: BoardSaveFn
 }) {
-  const [engine, setEngine] = useState<Engine>(existing?.engine ?? "dsh")
+  const [pickedEngine, setEngine] = useState<Engine>(existing?.engine ?? "")
   const [name, setName] = useState(existing?.name ?? "")
   const [workdir, setWorkdir] = useState(existing?.workdir ?? "")
   const [catalogWorkspace, setCatalogWorkspace] = useState<string | null>(existing?.workdir ?? null)
@@ -48,10 +48,15 @@ export function ExecutorFormDialog({
 
   const { environment, checking } = useEnvironment(catalogWorkspace)
   const presets = environment?.presets ?? []
+  const unified = environment?.unifiedEngines === true
+  const available = environment?.engines ?? (environment ? Object.entries(ENGINES).map(([id, name]) => ({ id, name: name ?? id, capabilities: undefined })) : [])
+  const engine = pickedEngine || available[0]?.id || ""
+  const descriptor = available.find(item => item.id === engine)
+  const selectedOptions = engine && !descriptor ? [...available, { id: engine, name: ENGINES[engine] ?? engine }] : available
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    if (busy) return
+    if (busy || !engine) return
     setBusy(true)
     setError("")
     try {
@@ -61,8 +66,8 @@ export function ExecutorFormDialog({
         engine,
         name,
         workdir: workdir.trim(),
-        preset: engine === "dsh" && preset !== "default" ? preset : null,
-        sandbox: engine === "codex" ? sandbox : null,
+        preset: !unified && engine === "dsh" && preset !== "default" ? preset : null,
+        sandbox: unified || engine === "codex" ? sandbox : null,
         model,
         instructions: instructions.trim() || null,
         agentTools,
@@ -108,9 +113,10 @@ export function ExecutorFormDialog({
             </Label>
             <Select
               value={engine}
-              disabled={Boolean(existing)}
+              disabled={Boolean(existing) || !available.length}
               onValueChange={value => {
                 setEngine(value as Engine)
+                setSandbox("read-only")
                 setModel(null)
               }}
             >
@@ -118,8 +124,9 @@ export function ExecutorFormDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="dsh"><span className="flex items-center gap-2"><EngineAvatar engine="dsh" size="xs" />DSH（原生宿主会话）</span></SelectItem>
-                <SelectItem value="codex"><span className="flex items-center gap-2"><EngineAvatar engine="codex" size="xs" />Codex（本机 CLI）</span></SelectItem>
+                {selectedOptions.map(({ id, name }) => <SelectItem key={id} value={id}>
+                  <span className="flex items-center gap-2"><EngineAvatar engine={id} size="xs" />{name}</span>
+                </SelectItem>)}
               </SelectContent>
             </Select>
           </div>
@@ -142,7 +149,7 @@ export function ExecutorFormDialog({
             )}
           </div>
 
-          {engine === "dsh" ? (
+          {engine === "dsh" && !unified ? (
             <div className="grid gap-1.5">
               <Label htmlFor="executor-preset">
                 <SlidersHorizontal className="size-3.5 text-muted-foreground" aria-hidden="true" />
@@ -167,11 +174,11 @@ export function ExecutorFormDialog({
                 </SelectContent>
               </Select>
             </div>
-          ) : (
+          ) : (unified || engine === "codex") && (
             <div className="grid gap-1.5">
               <Label htmlFor="executor-sandbox">
                 <Shield className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                Codex 沙箱权限
+                沙箱权限
               </Label>
               <Select value={sandbox} onValueChange={value => setSandbox(value as SandboxMode)}>
                 <SelectTrigger id="executor-sandbox" className="w-full">
@@ -180,7 +187,8 @@ export function ExecutorFormDialog({
                 <SelectContent>
                   <SelectItem value="read-only">只读（安全审查，禁止修改文件）</SelectItem>
                   <SelectItem value="workspace-write">可写工作区（允许编辑目录内文件）</SelectItem>
-                  <SelectItem value="danger-full-access">{SANDBOX_LABELS["danger-full-access"]}</SelectItem>
+                  {(!unified || descriptor?.capabilities?.fullAccess || sandbox === "danger-full-access") &&
+                    <SelectItem value="danger-full-access" disabled={unified && !descriptor?.capabilities?.fullAccess}>{SANDBOX_LABELS["danger-full-access"]}</SelectItem>}
                 </SelectContent>
               </Select>
             </div>
@@ -191,14 +199,14 @@ export function ExecutorFormDialog({
             models={environment?.models[engine] ?? []}
             value={model}
             onChange={setModel}
-            defaultLabel={`跟随 ${engine === "dsh" ? "DSH" : "Codex"} 默认模型`}
+            defaultLabel={`跟随 ${descriptor?.name ?? ENGINES[engine] ?? engine} 默认模型`}
             checking={checking}
           />
           <details className="rounded-lg border p-3">
             <summary className="cursor-pointer text-sm font-medium">角色与运行限制</summary>
             <div className="mt-3 grid gap-3">
               <label className="grid gap-1.5 text-sm">角色指令<Textarea value={instructions} maxLength={16000} onChange={e => setInstructions(e.target.value)} /></label>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={agentTools} onChange={e => setAgentTools(e.target.checked)} />允许自动交接给其他执行器</label>
+              {!unified && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={agentTools} onChange={e => setAgentTools(e.target.checked)} />允许自动交接给其他执行器</label>}
               <label className="grid gap-1.5 text-sm">运行超时（分钟，留空继承）<Input type="number" min="0.017" max="1440" step="any" value={timeout} onChange={e => setTimeoutMinutes(e.target.value)} /></label>
               <label className="grid gap-1.5 text-sm">单轮 Token 上限（0 为不限，留空继承）<Input type="number" min="0" max="100000000" value={budget} onChange={e => setBudget(e.target.value)} /></label>
             </div>
@@ -214,7 +222,7 @@ export function ExecutorFormDialog({
             <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
               取消
             </Button>
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy || !engine}>
               保存执行器
             </Button>
           </DialogFooter>

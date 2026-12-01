@@ -263,7 +263,7 @@ export function ComposerBox({ task, executors, running, canSteer, queue, prefere
                   <SelectItem key={item.id} value={item.id} disabled={!item.enabled}>
                     <span className="flex items-center gap-2">
                       <EngineIcon engine={item.engine} className={executorIconClass} />
-                      {item.name}{item.name !== ENGINES[item.engine] ? ` · ${ENGINES[item.engine]}` : ""}
+                      {item.name}{ENGINES[item.engine] && item.name !== ENGINES[item.engine] ? ` · ${ENGINES[item.engine]}` : ""}
                     </span>
                   </SelectItem>
                 ))}
