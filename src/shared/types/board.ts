@@ -1,9 +1,9 @@
-export const ENGINES = {
+export const ENGINES: Record<string, string | undefined> = {
   dsh: "DSH",
   codex: "Codex",
-} as const
+}
 
-export type Engine = keyof typeof ENGINES
+export type Engine = string
 
 export const COLUMNS = [
   { status: "todo", label: "待办", description: "等待分配或启动的任务" },
@@ -80,6 +80,8 @@ export interface Executor extends ExecutorProfile {
 }
 
 export interface EnvironmentInfo {
+  unifiedEngines?: boolean
+  engines?: { id: string; name: string; status?: string; defaultModel?: string; capabilities?: { fullAccess?: boolean } }[]
   presets: { id: string; name?: string; available: boolean }[]
   dshModel: string | null
   codexVersion: string | null

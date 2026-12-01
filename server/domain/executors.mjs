@@ -4,12 +4,8 @@ import { BoardError, requireText } from "../errors.mjs"
 import { boundedNumber, optionalText } from "./task-metadata.mjs"
 import { normalizeModel, sameModel, validateModel } from "./models.mjs"
 
-export const BUILTIN_ENGINES = { dsh: "DSH", codex: "Codex" }
+const standaloneEngines = [{ id: "dsh", name: "DSH" }, { id: "codex", name: "Codex" }]
 export const EXECUTOR_ACTIONS = new Set(["save-executor", "toggle-executor", "set-default-executor", "delete-executor"])
-
-function supported(executor) {
-  return executor && Object.hasOwn(BUILTIN_ENGINES, executor.engine)
-}
 
 function publicExecutor({
   id, engine, name, enabled, workdir, preset, model, sandbox, instructions, agentTools, timeoutMs, maxTokens,
@@ -21,18 +17,20 @@ export function builtinExecutorId(engine) {
   return `local-${engine}`
 }
 
-export function createExecutorManager({ store, codexSandbox, atomic, presets, models, workdir, inUse }) {
+export function createExecutorManager({ store, codexSandbox, atomic, presets, models, workdir, inUse, engineCatalog }) {
+  const available = engineCatalog ?? (() => standaloneEngines)
+  const engineFor = id => available().find(engine => engine.id === id)
+  const supported = executor => executor && (engineCatalog || engineFor(executor.engine))
   function get(id) {
     const executor = typeof id === "string" ? store.get(id) : null
-    if (!supported(executor)) throw new BoardError(404, "此执行器不可用，请选择 DSH 或 Codex。")
+    if (!supported(executor)) throw new BoardError(404, "此执行器不可用，请选择已配置的引擎。")
     return publicExecutor(executor)
   }
 
   const list = () => store.list().filter(supported).map(publicExecutor)
 
   function seed() {
-    for (const engine of ["dsh", "codex"]) {
-      const name = BUILTIN_ENGINES[engine]
+    for (const { id: engine, name } of available()) {
       const id = builtinExecutorId(engine)
       if (!store.get(id)) {
         store.save({
@@ -43,26 +41,29 @@ export function createExecutorManager({ store, codexSandbox, atomic, presets, mo
           workdir: null,
           preset: null,
           model: null,
-          sandbox: engine === "codex" ? codexSandbox : null,
+          sandbox: engine === "codex" ? codexSandbox : engineCatalog ? "read-only" : null,
         })
       }
     }
     const defaultId = store.defaultId()
-    if (defaultId && !supported(store.get(defaultId))) store.setDefault(list().find(item => item.enabled)?.id ?? null)
+    if (defaultId && !supported(store.get(defaultId)) || engineCatalog && !defaultId) {
+      const fallback = list().find(item => item.enabled && engineFor(item.engine))?.id ?? null
+      if (defaultId !== fallback) store.setDefault(fallback)
+    }
   }
 
   function buildDraft(input, existing) {
     const engine = existing?.engine ?? input.engine
-    if (!Object.hasOwn(BUILTIN_ENGINES, engine)) {
+    if (!engineFor(engine) && !existing) {
       throw new BoardError(400, "请选择有效的执行器类型。")
     }
     if (existing && input.engine !== undefined && input.engine !== engine) {
       throw new BoardError(400, "执行器类型固定。")
     }
 
-    const sandbox = engine === "codex" ? (input.sandbox ?? existing?.sandbox ?? codexSandbox) : null
-    if (engine === "codex" && !VALID_SANDBOXES.has(sandbox)) {
-      throw new BoardError(400, "请选择有效的 Codex 沙箱。")
+    const sandbox = engine === "codex" || engineCatalog ? (input.sandbox ?? existing?.sandbox ?? (engine === "codex" ? codexSandbox : "read-only")) : null
+    if (sandbox && (!VALID_SANDBOXES.has(sandbox) || engineCatalog && sandbox === "danger-full-access" && !engineFor(engine)?.capabilities?.fullAccess)) {
+      throw new BoardError(400, "请选择引擎支持的权限模式。")
     }
 
     const rawWorkdir = typeof input.workdir === "string" ? input.workdir.trim() : ""
@@ -73,7 +74,7 @@ export function createExecutorManager({ store, codexSandbox, atomic, presets, mo
       name: requireText(input.name, 80, "名称"),
       enabled: existing?.enabled ?? true,
       workdir: rawWorkdir ? resolveWorkspace(rawWorkdir) : null,
-      preset: engine === "dsh" && input.preset ? requireText(input.preset, 120, "DSH 预设") : null,
+      preset: !engineCatalog && engine === "dsh" && input.preset ? requireText(input.preset, 120, "DSH 预设") : null,
       sandbox,
       instructions: profile.instructions == null ? null : optionalText(profile.instructions, 16000, "角色指令"),
       agentTools: profile.agentTools === true,
@@ -135,7 +136,7 @@ export function createExecutorManager({ store, codexSandbox, atomic, presets, mo
       if (input.action === "set-default-executor") return setDefault(input.id)
       if (input.action === "delete-executor") {
         const executor = get(input.id)
-        if (["local-dsh", "local-codex"].includes(executor.id)) throw new BoardError(409, "内置执行器可以停用。")
+        if (executor.id === builtinExecutorId(executor.engine)) throw new BoardError(409, "内置执行器可以停用。")
         if (inUse(executor.id)) throw new BoardError(409, "该执行器仍被任务或队列引用。")
         store.remove(executor.id)
         if (store.defaultId() === executor.id) store.setDefault(list().find(item => item.enabled)?.id ?? null)

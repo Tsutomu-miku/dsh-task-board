@@ -97,6 +97,9 @@ export function ExecutorsPage({
       <div className="executor-grid">
         {executors.map(row => {
           const isDefault = row.id === preferred
+          const engine = environment?.engines?.find(item => item.id === row.engine)
+          const engineName = engine?.name ?? ENGINES[row.engine] ?? row.engine
+          const defaultModel = engine?.defaultModel ?? (row.engine === "dsh" ? environment?.dshModel : null)
           return (
             <article
               key={row.id}
@@ -115,7 +118,7 @@ export function ExecutorsPage({
                    )}
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <EngineChip engine={row.engine} />
+                    <EngineChip engine={row.engine} label={engineName} />
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                         row.enabled
@@ -151,12 +154,12 @@ export function ExecutorsPage({
                   </dt>
                   <dd className="min-w-0 break-all text-foreground/90">
                     {row.model?.id ??
-                      `跟随 ${ENGINES[row.engine]}${row.engine === "dsh" && environment?.dshModel ? ` · ${environment.dshModel}` : " 默认"}`}
+                      `跟随 ${engineName}${defaultModel ? ` · ${defaultModel}` : " 默认"}`}
                     {row.model?.effort && ` · ${row.model.effort}`}
                   </dd>
                 </div>
 
-                {row.engine === "dsh" ? (
+                {row.engine === "dsh" && !environment?.unifiedEngines ? (
                   <div className="grid grid-cols-[5.5rem_1fr] items-start gap-2">
                     <dt className="flex items-center gap-1.5 text-muted-foreground">
                       <SlidersHorizontal className="size-3.5 shrink-0" aria-hidden="true" />

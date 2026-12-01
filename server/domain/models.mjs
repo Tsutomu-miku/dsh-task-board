@@ -7,7 +7,7 @@ export function normalizeModel(value, engine) {
   }
   return {
     id: requireText(value.id, 180, "模型"),
-    ...(engine === "dsh" ? { provider: requireText(value.provider, 120, "DSH 模型提供商") } : {}),
+    ...(engine === "dsh" || value.provider != null ? { provider: requireText(value.provider, 120, "模型提供商") } : {}),
     ...(value.effort == null ? {} : { effort: requireText(value.effort, 80, "推理强度") }),
   }
 }

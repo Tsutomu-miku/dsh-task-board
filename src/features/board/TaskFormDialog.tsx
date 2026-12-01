@@ -134,7 +134,7 @@ export function TaskFormDialog({
                   <SelectItem key={row.id} value={row.id}>
                     <span className="flex items-center gap-2">
                       <EngineAvatar engine={row.engine} size="xs" />
-                      {row.name}{row.name !== ENGINES[row.engine] ? ` · ${ENGINES[row.engine]}` : ""}
+                      {row.name}{ENGINES[row.engine] && row.name !== ENGINES[row.engine] ? ` · ${ENGINES[row.engine]}` : ""}
                       {row.model ? ` (${row.model.id})` : ""}
                     </span>
                   </SelectItem>

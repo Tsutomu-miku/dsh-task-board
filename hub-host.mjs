@@ -4,6 +4,7 @@ import { parsePluginConfig } from "./server/config.mjs"
 import { defineRoutes, MAX_ACTION_BYTES } from "./server/http/router.mjs"
 import { openBoardWorker } from "./server/loom/worker-client.mjs"
 import { registerBoardActions } from "./server/domain/loom-actions.mjs"
+import { workspaceEngines } from "./server/loom/engine-adapter.mjs"
 
 function publicState(state) {
   if (!Array.isArray(state.cards)) return state
@@ -42,6 +43,15 @@ export function apply(ctx) {
   // Start the worker lazily so the previous instance can release the database lease.
   const worker = openBoardWorker({ options, dshModels, dataDir: ctx.dataDir, cliEnv,
     injectMemory: ctx.config.injectMemoryContext !== false,
+    engines: ctx.engines && {
+      list: () => workspaceEngines(ctx.engines),
+      listModels: (id, options) => ctx.engines.listModels(id, options),
+      run: (id, request) => {
+        if (!workspaceEngines(ctx.engines).some(engine => engine.id === id))
+          return { ok: false, text: "", errorCode: "engine_unavailable" }
+        return ctx.engines.run(id, request)
+      },
+    },
     async rolePrompt(rolePrompt) {
       return (await withSharedMemory({ rolePrompt }, ctx)).rolePrompt
     },

@@ -1,11 +1,13 @@
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
-import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
 import { Worker } from "node:worker_threads"
 import test from "node:test"
+import { Client } from "@modelcontextprotocol/sdk/client/index.js"
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { apply, withSharedMemory } from "../hub-host.mjs"
 import { runDshCli } from "../server/runners/dsh-cli/runner.mjs"
 
@@ -224,6 +226,74 @@ test("Loom Codex and DSH runs can record an outcome with a run-scoped MCP tool",
     assert.equal(result.status, "blocked")
     assert.equal(result.blockedReason, "Awaiting the fixture")
   }
+})
+
+test("Loom discovers new workspace engines and bridges models, events, files and the scoped outcome tool", async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), "board-unified-engines-"))
+  const routes = new Map(), toolCalls = []
+  let dispose
+  t.after(async () => { await dispose?.(); await rm(dataDir, { recursive: true, force: true }) })
+  const provider = { id: "fixture-writer", name: "Fixture Writer", status: "ready",
+    capabilities: { workspaceWrite: true, customMcp: true, streaming: true } }
+  let list = [{ id: "chat-only", capabilities: {} }, { ...provider, id: "remote", nodeId: "edge" }]
+  apply({ config: { workspace: dataDir }, dataDir, pluginDir: new URL("../", import.meta.url).pathname,
+    onDispose(fn) { dispose = fn }, getService() {}, registerAction() {},
+    registerRoute(route) { routes.set(route.method + route.path, route) },
+    engines: {
+      list: () => list,
+      async listModels(id) { assert.equal(id, provider.id); return [{ id: "writer-model", name: "Writer Model", isDefault: true }] },
+      async run(id, request) {
+        assert.equal(id, provider.id)
+        assert.equal(request.sandbox, "workspace-write")
+        assert.equal(request.model, "writer-model")
+        assert.equal(request.workdir, dataDir)
+        assert.equal(request.attachments[0].name, "fixture.txt")
+        assert.equal(await readFile(request.attachments[0].path, "utf8"), "test file")
+        const mcp = request.mcpServers.dsh_task_board
+        assert.deepEqual(mcp.approveTools, ["board_set_outcome"])
+        const client = new Client({ name: "fixture-runner", version: "1.0.0" }, { capabilities: {} })
+        const transport = new StdioClientTransport({ ...mcp, stderr: "ignore" })
+        try {
+          await client.connect(transport)
+          toolCalls.push((await client.listTools()).tools.map(tool => tool.name))
+          const response = await client.callTool({ name: "board_set_outcome", arguments: { status: "blocked", reason: "Synthetic blocker" } })
+          assert.equal(response.structuredContent.accepted, true)
+        } finally { await client.close() }
+        request.onSession("fixture-session")
+        request.onPreview("preview")
+        request.onUsage(13, "run")
+        request.onEvent("output", "Fixture output")
+        return { ok: true, text: "Fixture output", nativeSessionId: "fixture-session" }
+      },
+    },
+  })
+  const request = (route, body) => routes.get(route).handler({
+    query: {}, headers: body ? { "content-type": "application/json" } : {},
+    signal: new AbortController().signal, body,
+  })
+  assert.deepEqual((await request("GET/state")).body.executors, [])
+  list = [...list, provider]
+  const environment = (await request("GET/environment")).body
+  assert.deepEqual(environment.engines.map(item => item.id), [provider.id])
+  assert.equal(environment.models[provider.id][0].id, "writer-model")
+  const executor = "local-" + provider.id
+  assert.equal((await request("POST/action", { action: "save-executor", id: executor,
+    name: "Fixture", engine: provider.id, sandbox: "workspace-write", model: { id: "writer-model" } })).status, 200)
+  const card = (await request("POST/action", { action: "create", title: "Fixture", prompt: "Verify", executorId: executor })).body
+  assert.equal((await request("POST/action", { action: "send", id: card.id, prompt: "Verify",
+    attachments: [{ name: "fixture.txt", data: Buffer.from("test file").toString("base64") }] })).status, 200)
+  let inspected
+  for (let attempt = 0; attempt < 120; attempt++) {
+    inspected = (await request("GET/state")).body.cards[0]
+    if (inspected.runs[0]?.finished) break
+    await delay(25)
+  }
+  assert.equal(inspected.status, "blocked", inspected.runs[0]?.error)
+  assert.equal(inspected.blockedReason, "Synthetic blocker")
+  assert.equal(inspected.runs[0].session, "fixture-session")
+  assert.equal(inspected.runs[0].usage.tokenCount, 13)
+  assert.equal(inspected.runs[0].output, "Fixture output")
+  assert.deepEqual(toolCalls, [["board_set_outcome"]])
 })
 
 test("the optional memory context is bounded and only added to a new runner session", async () => {

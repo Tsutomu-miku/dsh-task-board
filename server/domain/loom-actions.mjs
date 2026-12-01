@@ -6,7 +6,7 @@ import { containsPath } from "./workspaces.mjs"
 const uuid = { type: "string", pattern: UUID_PATTERN.source.replace("a-f", "a-fA-F") }
 const str = maxLength => ({ type: "string", minLength: 1, maxLength })
 const column = { enum: ["todo", "blocked", "review", "done"] }
-const executor = { enum: ["codex", "dsh"] }
+const executor = { type: "string", pattern: "^[a-z][a-z0-9._-]{1,31}$" }
 const attemptSummary = run => ({
   id: run.id, status: run.status, started: run.started, finished: run.finished,
   error: run.error, output: run.output?.slice(-4000),
@@ -58,7 +58,7 @@ export function registerBoardActions(ctx, getBoard, defaultWorkdir, dispatch) {
         const executorId = input.executor ? builtinExecutorId(input.executor) : card.executorId
         const selected = board.read().executors.find(item => item.id === executorId)
         if (actor?.startsWith("agent:")) {
-          if (!selected || selected.engine === "codex" && selected.sandbox !== "read-only")
+          if (!selected || (selected.engine === "codex" || selected.sandbox) && selected.sandbox !== "read-only")
             throw new BoardError(403, "Agent 只能调度只读执行器。")
           assertAgentWorkspace(actor, selected.workdir ?? card.workdir)
           if (card.workspaceMode !== "shared")
