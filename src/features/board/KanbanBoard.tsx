@@ -6,6 +6,7 @@ export function KanbanBoard({
   cards,
   executors,
   canCreate,
+  compact,
   onCreate,
   onOpenTask,
   onEditTask,
@@ -15,6 +16,7 @@ export function KanbanBoard({
   cards: TaskItem[]
   executors: Executor[]
   canCreate: boolean
+  compact: boolean
   onCreate: () => void
   onOpenTask: (id: string) => void
   onEditTask: (card: TaskItem) => void
@@ -24,7 +26,8 @@ export function KanbanBoard({
   const [dropTarget, setDropTarget] = useState<TaskStatus | null>(null)
 
   return (
-    <div className="kanban-grid min-w-0" onDragEnd={() => setDropTarget(null)}>
+    <div className="kanban-grid min-w-0" onDragEnd={() => setDropTarget(null)}
+      tabIndex={compact ? 0 : undefined} role={compact ? "region" : undefined} aria-label={compact ? "任务列" : undefined}>
       {COLUMNS.map(column => {
         const columnTasks = cards.filter(task => task.status === column.status)
         return (
@@ -36,6 +39,7 @@ export function KanbanBoard({
             executors={executors}
             isDropTarget={dropTarget === column.status}
             canCreate={canCreate}
+            compact={compact}
             onCreate={column.status === "todo" ? onCreate : undefined}
             onDragOver={event => {
               if (column.status === "running" || !event.dataTransfer.types.includes("text/x-board-card")) return
