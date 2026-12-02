@@ -29,12 +29,18 @@
 }
 
 .loom-task-board[data-theme] .dsh-task-board {
+  --board-lane: var(--loom-board-lane);
+  --board-card: var(--loom-task-card);
+  --board-card-hover: color-mix(in srgb, var(--board-card) 96%, var(--text-primary));
+  --board-text-tertiary: var(--text-muted);
   --board-brand: var(--brand-fg, var(--dsw-alias-state-business-primary));
   --board-brand-soft: var(--brand-soft, var(--bg-selected));
   --color-ring: var(--accent-focus);
+  --status-todo: var(--text-muted);
   --engine-dsh: var(--status-info-fg);
   --engine-codex: var(--brand-fg, var(--btn-primary-bg));
-  --board-shadow-card: 0 0 0 0.5px var(--board-line), var(--shadow-card, 0 0 transparent);
+  --board-shadow-card: 0 0 0 1px var(--board-line), var(--shadow-card, 0 0 transparent);
+  --board-shadow-card-hover: 0 0 0 1px var(--board-line-strong), var(--shadow-card, 0 0 transparent);
   --board-shadow-elevated: var(--shadow-elevated, 0 8px 24px #0002);
 }
 
@@ -56,10 +62,46 @@
 
 .loom-task-board[data-theme="dark"] {
   color-scheme: dark;
+  --loom-board-lane: #131317;
+  --loom-task-card: #1b1b21;
 }
 
 .loom-task-board[data-theme="light"] {
   color-scheme: light;
+  --loom-board-lane: #f2f2f1;
+  --loom-task-card: var(--bg-elevated);
+}
+
+.loom-task-board .kanban-lane {
+  --lane-accent: var(--status-todo);
+  border-top: 2px solid color-mix(in srgb, var(--lane-accent) 78%, var(--board-lane));
+}
+
+.loom-task-board .kanban-lane[data-status="running"] { --lane-accent: var(--status-running); }
+.loom-task-board .kanban-lane[data-status="blocked"] { --lane-accent: var(--board-danger); }
+.loom-task-board .kanban-lane[data-status="review"] { --lane-accent: var(--status-review); }
+.loom-task-board .kanban-lane[data-status="done"] { --lane-accent: var(--status-done); }
+
+.loom-task-board .kanban-empty {
+  border-color: color-mix(in srgb, var(--text-muted) 32%, var(--board-lane));
+}
+
+.loom-task-board .kanban-lane[data-status="running"] > header > .animate-spin {
+  animation: loom-board-running 2.2s ease-in-out infinite;
+}
+
+@keyframes loom-board-running {
+  50% { opacity: 0.5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loom-task-board .kanban-lane[data-status="running"] > header > .animate-spin {
+    animation: none;
+  }
+  .loom-task-board .task-card-surface {
+    transition: none;
+    transform: none;
+  }
 }
 
 .loom-task-board-app > [data-task-board] {
