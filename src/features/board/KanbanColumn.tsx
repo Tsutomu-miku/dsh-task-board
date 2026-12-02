@@ -75,7 +75,7 @@ export function KanbanColumn({
         ))}
 
         {!tasks.length && (
-          <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[var(--board-line)] px-4 py-8 text-center">
+          <div className="kanban-empty flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[var(--board-line)] px-4 py-8 text-center">
             <Inbox className="size-4 text-[var(--board-text-tertiary)]/75" strokeWidth={1.6} aria-hidden="true" />
             <p className="text-xs text-[var(--board-text-tertiary)]">
               {status === "running" ? "当前无运行中任务" : "拖拽卡片到此处或暂无任务"}
