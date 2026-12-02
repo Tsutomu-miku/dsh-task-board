@@ -31,7 +31,7 @@
 .loom-task-board[data-theme] .dsh-task-board {
   --board-lane: var(--loom-board-lane);
   --board-card: var(--loom-task-card);
-  --board-card-hover: color-mix(in srgb, var(--board-card) 96%, var(--text-primary));
+  --board-card-hover: var(--loom-task-card-hover);
   --board-text-tertiary: var(--text-muted);
   --board-brand: var(--brand-fg, var(--dsw-alias-state-business-primary));
   --board-brand-soft: var(--brand-soft, var(--bg-selected));
@@ -63,45 +63,248 @@
 .loom-task-board[data-theme="dark"] {
   color-scheme: dark;
   --loom-board-lane: #131317;
-  --loom-task-card: #1b1b21;
+  --loom-task-card: #16161a;
+  --loom-task-card-hover: #1c1c22;
 }
 
 .loom-task-board[data-theme="light"] {
   color-scheme: light;
   --loom-board-lane: #f2f2f1;
   --loom-task-card: var(--bg-elevated);
+  --loom-task-card-hover: #fcfcfd;
 }
 
+.loom-task-board .board-compact-header,
+.loom-task-board .board-heading,
+.loom-task-board .board-top-actions,
+.loom-task-board .board-filter-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.loom-task-board .board-shell { padding-inline: clamp(12px, 2.2vw, 26px); }
+.loom-task-board .board-compact-header {
+  justify-content: space-between;
+  padding: 16px 0 0;
+}
+.loom-task-board .board-compact-header .board-heading { gap: 10px; }
+.loom-task-board .board-heading h1 { font-weight: 600; letter-spacing: -0.015em; }
+.loom-task-board .board-view-switch {
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  background: var(--bg-hover);
+}
+.loom-task-board .board-view-switch button { border-radius: 5px; height: 23px; padding-inline: 9px; }
+.loom-task-board .board-view-switch span { display: inline; }
+.loom-task-board .board-view-switch svg { display: none; }
+.loom-task-board .board-top-actions > button { height: 28px; border-radius: 6px; }
+.loom-task-board .board-top-actions > [aria-current="page"] { background: var(--bg-selected); }
+.loom-task-board .board-create { gap: 5px; padding-inline: 9px; }
+.loom-task-board .board-create svg { width: 14px; height: 14px; }
+.loom-task-board .board-create kbd {
+  padding: 2px 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  font: 10px/1 var(--font-mono);
+}
+
+.loom-task-board .board-page { gap: 12px; }
+.loom-task-board .board-filters {
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.loom-task-board .board-filter-controls { gap: 6px; }
+.loom-task-board .board-filter-controls button {
+  min-height: 26px;
+  height: 26px;
+  padding-inline: 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.loom-task-board .board-running-trigger {
+  border-color: var(--brand-border);
+  background: var(--brand-soft);
+  color: var(--brand-fg);
+}
+.loom-task-board .board-running-trigger > svg { display: none; }
+.loom-task-board .board-search { flex: 0 1 206px; min-width: min(100%, 155px); }
+.loom-task-board .board-search input { height: 26px; border-radius: 6px; font-size: 12px; }
+
+.loom-task-board .kanban-grid {
+  grid-template-columns: repeat(5, minmax(156px, 1fr));
+  gap: 14px;
+  overflow-x: auto;
+  padding: 2px 1px 8px;
+}
+.loom-task-board .kanban-grid:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 2px; }
 .loom-task-board .kanban-lane {
-  --lane-accent: var(--status-todo);
-  border-top: 2px solid color-mix(in srgb, var(--lane-accent) 78%, var(--board-lane));
+  min-height: 154px;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
-
-.loom-task-board .kanban-lane[data-status="running"] { --lane-accent: var(--status-running); }
-.loom-task-board .kanban-lane[data-status="blocked"] { --lane-accent: var(--board-danger); }
-.loom-task-board .kanban-lane[data-status="review"] { --lane-accent: var(--status-review); }
-.loom-task-board .kanban-lane[data-status="done"] { --lane-accent: var(--status-done); }
-
+.loom-task-board .kanban-lane > header { min-height: 24px; gap: 6px; padding: 0 4px 2px; }
+.loom-task-board .kanban-lane > header > svg { width: 14px; height: 14px; }
+.loom-task-board .kanban-lane h2 { font-size: 12.5px; font-weight: 500; }
+.loom-task-board .kanban-lane h2 + span {
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+.loom-task-board .kanban-lane > div { gap: 8px; }
 .loom-task-board .kanban-empty {
-  border-color: color-mix(in srgb, var(--text-muted) 32%, var(--board-lane));
+  padding: 19px 6px;
+  border: 1px dashed transparent;
+  border-radius: 8px;
+  text-align: center;
+  transition: border-color var(--control-transition);
+}
+.loom-task-board .kanban-empty > svg { display: none; }
+.loom-task-board .kanban-empty > p { font-size: 11.5px; }
+.loom-task-board .kanban-empty:hover,
+.loom-task-board .kanban-lane[data-drop-target="true"] .kanban-empty { border-color: var(--border-strong); }
+.loom-task-board .kanban-lane[data-drop-target="true"]:has(.task-card-surface) > div {
+  outline: 1px dashed var(--brand-border);
+  outline-offset: 3px;
+  border-radius: 8px;
 }
 
-.loom-task-board .kanban-lane[data-status="running"] > header > .animate-spin {
+.loom-task-board .task-card-surface {
+  gap: 6px;
+  padding: 10px 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  box-shadow: var(--shadow-card);
+  transition: transform var(--control-transition), border-color var(--control-transition),
+    box-shadow var(--control-transition), opacity var(--control-transition);
+}
+.loom-task-board .task-card-surface[data-status="done"] { opacity: .8; }
+.loom-task-board .task-card-surface[data-running="true"] {
+  border-color: var(--brand-border);
+  box-shadow: var(--shadow-card);
+}
+.loom-task-board .task-card-surface[data-running="true"]::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(90deg, var(--brand-primary), var(--brand-fg), transparent);
+  content: "";
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .loom-task-board .task-card-surface:hover {
+    opacity: 1;
+    transform: translateY(-1px);
+    background: var(--board-card-hover);
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-elevated);
+  }
+  .loom-task-board .task-card-surface[data-running="true"]:hover { border-color: var(--brand-fg); }
+}
+.loom-task-board .task-card-surface:focus-within { opacity: 1; }
+.loom-task-board .task-card-trigger { font-size: 13px; line-height: 1.4; font-weight: 500; }
+.loom-task-board .task-card-trigger > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.loom-task-board .task-card-trigger::after { border-radius: 8px; }
+.loom-task-board .board-card-eyebrow,
+.loom-task-board .board-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.loom-task-board .board-card-eyebrow > span:first-child { font-family: var(--font-mono); }
+.loom-task-board .board-card-engine,
+.loom-task-board .board-card-directory,
+.loom-task-board .board-card-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-hover);
+}
+.loom-task-board .board-card-engine {
+  display: block;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.loom-task-board .board-card-engine[data-engine="codex"],
+.loom-task-board .board-card-live { background: var(--brand-soft); color: var(--brand-fg); }
+.loom-task-board .board-card-engine[data-engine="dsh"] { background: var(--status-info-bg); color: var(--status-info-fg); }
+.loom-task-board .board-card-description, .loom-task-board .board-card-reason {
+  -webkit-line-clamp: 1;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.loom-task-board .board-card-tags { min-width: 0; }
+.loom-task-board .board-card-directory {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.loom-task-board .board-card-footer time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.loom-task-board .board-card-actions {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  margin: 0;
+  border-radius: 5px;
+  background: var(--board-card-hover);
+  pointer-events: none;
+}
+.loom-task-board .task-card-surface:hover .board-card-actions,
+.loom-task-board .board-card-actions:focus-within { pointer-events: auto; }
+.loom-task-board .board-card-actions button { width: 20px; height: 20px; }
+.loom-task-board .board-card-actions svg { width: 13px; height: 13px; }
+.loom-task-board .board-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--brand-primary);
   animation: loom-board-running 2.2s ease-in-out infinite;
 }
-
 @keyframes loom-board-running {
-  50% { opacity: 0.5; }
+  50% { opacity: .5; }
 }
-
 @media (prefers-reduced-motion: reduce) {
-  .loom-task-board .kanban-lane[data-status="running"] > header > .animate-spin {
-    animation: none;
-  }
-  .loom-task-board .task-card-surface {
-    transition: none;
-    transform: none;
-  }
+  .loom-task-board .animate-spin,
+  .loom-task-board .board-live-dot { animation: none; }
+  .loom-task-board .task-card-surface:hover { transform: none; }
+  .loom-task-board .task-card-surface,
+  .loom-task-board .kanban-empty { transition: none; }
+}
+@media (pointer: coarse) {
+  .loom-task-board .board-card-actions:not(:focus-within) { opacity: 0; pointer-events: none; }
+}
+@container task-board (max-width: 32rem) {
+  .loom-task-board .board-search { flex: 1 1 100%; min-width: 0; max-width: none; }
+  .loom-task-board .board-filter-controls { gap: 4px; }
+  .loom-task-board .board-filter-controls button { padding-inline: 6px; font-size: 11.5px; }
 }
 
 .loom-task-board-app > [data-task-board] {

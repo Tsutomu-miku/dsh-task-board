@@ -29,13 +29,24 @@ const RUN_STATUS_STYLE: Record<RunStatus, { icon: typeof CheckCircle2; color: st
 export function TaskStatusIcon({
   status,
   active = true,
+  compact = false,
   className,
 }: {
   status: TaskStatus
   active?: boolean
+  compact?: boolean
   className?: string
 }) {
-  const { icon: Icon, color, spin } = TASK_STATUS_STYLE[status]
+  const { icon, color, spin } = TASK_STATUS_STYLE[status]
+  if (compact && status === "review") {
+    return (
+      <svg viewBox="0 0 16 16" fill="none" className={cn("size-3.5 shrink-0", color, className)} aria-hidden="true">
+        <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M8 2.5a5.5 5.5 0 0 1 0 11Z" fill="currentColor" />
+      </svg>
+    )
+  }
+  const Icon = compact && status === "blocked" ? AlertCircle : icon
   return (
     <Icon
       className={cn("size-3.5 shrink-0", color, spin && active && "animate-spin", className)}

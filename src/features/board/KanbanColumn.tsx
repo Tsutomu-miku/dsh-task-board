@@ -10,6 +10,7 @@ export function KanbanColumn({
   executors,
   isDropTarget,
   canCreate,
+  compact,
   onDragOver,
   onDragLeave,
   onDrop,
@@ -24,6 +25,7 @@ export function KanbanColumn({
   executors: Executor[]
   isDropTarget: boolean
   canCreate: boolean
+  compact: boolean
   onDragOver: (event: React.DragEvent) => void
   onDragLeave: () => void
   onDrop: (event: React.DragEvent) => void
@@ -43,7 +45,7 @@ export function KanbanColumn({
       className="kanban-lane flex min-w-0 flex-col gap-3"
     >
       <header className="flex items-center gap-2 px-1">
-        <TaskStatusIcon status={status} active={tasks.length > 0} className="size-4" />
+        <TaskStatusIcon status={status} active={tasks.length > 0} compact={compact} className="size-4" />
         <h2 className="text-[13.5px] leading-5 font-semibold tracking-[-0.01em] text-foreground">{label}</h2>
         <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-card px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground shadow-2xs">
           {tasks.length}
@@ -67,6 +69,7 @@ export function KanbanColumn({
           <TaskCard
             key={card.id}
             card={card}
+            compact={compact}
             executor={executors.find(row => row.id === card.executorId)}
             onOpen={() => onOpenTask(card.id)}
             onEdit={() => onEditTask(card)}
